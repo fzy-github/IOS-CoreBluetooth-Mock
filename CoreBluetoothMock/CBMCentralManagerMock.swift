@@ -1231,6 +1231,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
             return
         }
         
+        mockService.peripheral = self
         switch delegate.peripheral(mock,
                                    didReceiveIncludedServiceDiscoveryRequest: includedServiceUUIDs,
                                    for: mockService) {
@@ -1284,6 +1285,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
             return
         }
         
+        mockService.peripheral = self
         switch delegate.peripheral(mock,
                                    didReceiveCharacteristicsDiscoveryRequest: characteristicUUIDs,
                                    for: mockService) {
@@ -1295,13 +1297,9 @@ open class CBMCentralManagerMock: CBMCentralManager {
                     // Filter all service characteristics that match given list (if set).
                     .filter { characteristicUUIDs == nil || characteristicUUIDs!.isEmpty || characteristicUUIDs!.contains($0.uuid) }
                     // Filter those of them, that are not already in discovered characteristics.
-                    // NOTE FOR THE CODE COMMENTED OUT
-                    // Seems like second discovery resets the state of a characteristic,
-                    // including isNotifying and inner descriptors.
-                    // TODO: The last part should be tested.
-//                    .filter { c in !service._characteristics!
-//                        .contains { dc in c.identifier == dc.identifier }
-//                    }
+                    .filter { c in !service._characteristics!
+                        .contains { dc in c.identifier == dc.identifier }
+                    }
                     // Copy the characteristic info, without included descriptors or value.
                     .map { CBMCharacteristic(shallowCopy: $0, in: service) }
             let newCharacteristicsCount = service._characteristics!.count - initialSize
@@ -1340,6 +1338,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
             return
         }
         
+        mockCharacteristic.optionalService?.peripheral = self
         switch delegate.peripheral(mock,
                                    didReceiveDescriptorsDiscoveryRequestFor: mockCharacteristic) {
         case .success:
@@ -1389,6 +1388,8 @@ open class CBMCentralManagerMock: CBMCentralManager {
               let mockCharacteristic = mockServices.find(mockOf: characteristic) else {
             return
         }
+        
+        mockCharacteristic.optionalService?.peripheral = self
         switch delegate.peripheral(mock,
                                    didReceiveReadRequestFor: mockCharacteristic) {
         case .success(let data):
@@ -1423,6 +1424,8 @@ open class CBMCentralManagerMock: CBMCentralManager {
               let mockDescriptor = mockServices.find(mockOf: descriptor) else {
             return
         }
+        
+        mockDescriptor.characteristic?.optionalService?.peripheral = self
         switch delegate.peripheral(mock,
                                    didReceiveReadRequestFor: mockDescriptor) {
         case .success(let data):
@@ -1463,6 +1466,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
             return
         }
         
+        mockCharacteristic.optionalService?.peripheral = self
         if type == .withResponse {
             switch delegate.peripheral(mock,
                                        didReceiveWriteRequestFor: mockCharacteristic,
@@ -1528,6 +1532,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
             return
         }
         
+        mockDescriptor.characteristic?.optionalService?.peripheral = self
         switch delegate.peripheral(mock,
                                    didReceiveWriteRequestFor: mockDescriptor,
                                    data: data) {
@@ -1576,9 +1581,13 @@ open class CBMCentralManagerMock: CBMCentralManager {
             return
         }
         guard enabled != characteristic.isNotifying else {
+            // If the state is up-to-date, just notify the delegate immediately.
+            // Tested on iOS 17 and 26.
+            self.delegate?.peripheral(self, didUpdateNotificationStateFor: characteristic, error: nil)
             return
         }
         
+        mockCharacteristic.optionalService?.peripheral = self
         switch delegate.peripheral(mock,
                                    didReceiveSetNotifyRequest: enabled,
                                    for: mockCharacteristic) {
@@ -1590,9 +1599,9 @@ open class CBMCentralManagerMock: CBMCentralManager {
                                               didUpdateNotificationStateFor: characteristic,
                                               error: nil)
                     mockCharacteristic.isNotifying = enabled
-                    self.mock.connectionDelegate?.peripheral(self.mock,
-                                    didUpdateNotificationStateFor: mockCharacteristic,
-                                    error: nil)
+                    delegate.peripheral(self.mock,
+                                        didUpdateNotificationStateFor: mockCharacteristic,
+                                        error: nil)
                 }
             }
         case .failure(let error):
@@ -1601,9 +1610,9 @@ open class CBMCentralManagerMock: CBMCentralManager {
                     self.delegate?.peripheral(self,
                                               didUpdateNotificationStateFor: characteristic,
                                               error: error)
-                    self.mock.connectionDelegate?.peripheral(self.mock,
-                                    didUpdateNotificationStateFor: mockCharacteristic,
-                                    error: error)
+                    delegate.peripheral(self.mock,
+                                        didUpdateNotificationStateFor: mockCharacteristic,
+                                        error: error)
                 }
             }
         }        
