@@ -108,6 +108,19 @@ type *https://github.com/NordicSemiconductor/IOS-CoreBluetooth-Mock.git* and set
   ```
 </details>
 
+## Features
+
+The mock implementation supports:
+* scanning and advertising simulation,
+* connection and disconnection simulation,
+* GATT operations (service discovery, reads, writes, notifications and indications),
+* L2CAP channels (also known as L2CAP Connection Oriented Channels (CoC)) — a mock
+  peripheral may publish PSMs using `publishL2CAPChannel(withPSM:)` in the
+  `CBMPeripheralSpec.Builder`; opened channels use real, connected
+  `InputStream`/`OutputStream` pairs, so the app under test communicates exactly
+  like with a physical device,
+* simulation of device caching, MAC address changes, resets, and more.
+
 ## Documentation
 
 The documentation of the library is available [here](https://nordicsemiconductor.github.io/IOS-CoreBluetooth-Mock/documentation/corebluetoothmock).

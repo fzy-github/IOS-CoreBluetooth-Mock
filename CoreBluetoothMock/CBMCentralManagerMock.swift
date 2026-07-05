@@ -900,6 +900,10 @@ open class CBMCentralManagerMock: CBMCentralManager {
     /// The current buffer size.
     private var availableWriteWithoutResponseBuffer: Int
     private var _canSendWriteWithoutResponse: Bool = false
+    /// Endpoints of currently open L2CAP channels.
+    ///
+    /// The channels are closed automatically when the peripheral disconnects.
+    private var openL2CAPChannels: [(central: CBML2CAPChannelMock, peripheral: CBML2CAPChannelMock)] = []
     /// A flag indicating whether the last connection attempt was
     /// using ``CBMConnectPeripheralOptionEnableAutoReconnect`` option.
     ///
@@ -1063,6 +1067,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
                 self.state = .disconnected
                 self.services = nil
                 self._canSendWriteWithoutResponse = false
+                self.closeL2CAPChannels()
                 self.mock.virtualConnections -= 1
                 // Notify the mock delegate when the last connection
                 // was terminated.
@@ -1098,6 +1103,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
                     self.services = nil
                 }
                 self._canSendWriteWithoutResponse = false
+                self.closeL2CAPChannels()
                 completion(error)
             }
         }
@@ -1170,6 +1176,7 @@ open class CBMCentralManagerMock: CBMCentralManager {
         state = .disconnected
         services = nil
         _canSendWriteWithoutResponse = false
+        closeL2CAPChannels()
         mock.virtualConnections = 0
     }
     
@@ -1636,7 +1643,60 @@ open class CBMCentralManagerMock: CBMCentralManager {
     
     @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
     open func openL2CAPChannel(_ PSM: CBML2CAPPSM) {
-        fatalError("L2CAP mock is not implemented")
+        // Central manager must be in powered on state.
+        guard manager.ensurePoweredOn() else { return }
+        guard state == .connected,
+              let delegate = mock.connectionDelegate,
+              let interval = mock.connectionInterval else {
+            return
+        }
+
+        switch delegate.peripheral(mock,
+                                   didReceiveL2CAPChannelOpenRequest: PSM) {
+        case .success:
+            queue.asyncAfter(deadline: .now() + interval) { [weak self] in
+                if let self = self, self.state == .connected {
+                    let endpoints = CBML2CAPChannelMock.channelPair(psm: PSM)
+                    self.mutex.sync {
+                        self.openL2CAPChannels.append(
+                            (central: endpoints.centralEndpoint,
+                             peripheral: endpoints.peripheralEndpoint)
+                        )
+                    }
+                    // Let the mock implementation set up the peripheral side
+                    // of the channel before the central is notified.
+                    delegate.peripheral(self.mock,
+                                        didOpenL2CAPChannel: endpoints.peripheralEndpoint)
+                    self.delegate?.peripheral(self,
+                                              didOpen: endpoints.centralEndpoint,
+                                              error: nil)
+                }
+            }
+        case .failure(let error):
+            queue.asyncAfter(deadline: .now() + interval) { [weak self] in
+                if let self = self, self.state == .connected {
+                    self.delegate?.peripheral(self,
+                                              didOpen: nil,
+                                              error: error)
+                }
+            }
+        }
+    }
+
+    /// Closes all open L2CAP channels and notifies the mock peripheral
+    /// delegate about each closed channel.
+    private func closeL2CAPChannels() {
+        let channels = mutex.sync { () -> [(central: CBML2CAPChannelMock, peripheral: CBML2CAPChannelMock)] in
+            let channels = openL2CAPChannels
+            openL2CAPChannels.removeAll()
+            return channels
+        }
+        channels.forEach { endpoints in
+            endpoints.central.close()
+            endpoints.peripheral.close()
+            mock.connectionDelegate?.peripheral(mock,
+                                                didCloseL2CAPChannel: endpoints.peripheral)
+        }
     }
     
     open override var hash: Int {

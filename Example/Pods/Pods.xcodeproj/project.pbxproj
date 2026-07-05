@@ -19,6 +19,7 @@
 		6372AD2751E46DCAB1E79E09C2702011 /* Pods-nRFBlinky-nRFBlinky_UITests-umbrella.h in Headers */ = {isa = PBXBuildFile; fileRef = 136AD593F202ACE109B877B06A30F9B3 /* Pods-nRFBlinky-nRFBlinky_UITests-umbrella.h */; settings = {ATTRIBUTES = (Public, ); }; };
 		6AD535BAE4DE05C54C3AB5805BB0F31A /* CBMCentralManagerDelegateProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1B7985C139019F907F9342C5DD788FE /* CBMCentralManagerDelegateProxy.swift */; };
 		6DDD1EF57DFDB829F77E2161A53C2A37 /* CBMManagerTypes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0929699A7086849221958666A1B63192 /* CBMManagerTypes.swift */; };
+		C0FFEE00D2CA9000000000000000A0B1 /* CBML2CAPChannel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE00D2CA9000000000000000A0B2 /* CBML2CAPChannel.swift */; };
 		73B92D41FC2EF7D0305056309FA1983F /* CBMCentralManagerFactory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E3B3ED01980587413BDCABE46704896 /* CBMCentralManagerFactory.swift */; };
 		77AD1D07DBCA08F74F6774A69B6631CB /* Pods-nRFBlinky-dummy.m in Sources */ = {isa = PBXBuildFile; fileRef = 4E184D822F902304BAA7F65D6A90587B /* Pods-nRFBlinky-dummy.m */; };
 		80D043AC439C2459A0432686A515EE7B /* CBMPeripheralDelegateProxy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5667BB15AED15458452DA611D966305A /* CBMPeripheralDelegateProxy.swift */; };
@@ -77,6 +78,7 @@
 		04D9EA8C73EABB8E0BF81D113DF79EE5 /* CoreBluetoothMock-PrivacyInfo */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; name = "CoreBluetoothMock-PrivacyInfo"; path = PrivacyInfo.bundle; sourceTree = BUILT_PRODUCTS_DIR; };
 		05A53FE949257853F7E3939C9F803937 /* Pods-nRFBlinky-nRFBlinky_UITests-dummy.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "Pods-nRFBlinky-nRFBlinky_UITests-dummy.m"; sourceTree = "<group>"; };
 		0929699A7086849221958666A1B63192 /* CBMManagerTypes.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CBMManagerTypes.swift; path = CoreBluetoothMock/CBMManagerTypes.swift; sourceTree = "<group>"; };
+		C0FFEE00D2CA9000000000000000A0B2 /* CBML2CAPChannel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CBML2CAPChannel.swift; path = CoreBluetoothMock/CBML2CAPChannel.swift; sourceTree = "<group>"; };
 		0D46F90EFAC6C7724599258893C1FA73 /* CoreBluetoothMock-dummy.m */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.objc; path = "CoreBluetoothMock-dummy.m"; sourceTree = "<group>"; };
 		136AD593F202ACE109B877B06A30F9B3 /* Pods-nRFBlinky-nRFBlinky_UITests-umbrella.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; path = "Pods-nRFBlinky-nRFBlinky_UITests-umbrella.h"; sourceTree = "<group>"; };
 		186005ABF43807617B23120BFEDA9F21 /* Pods-nRFBlinky-frameworks.sh */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.script.sh; path = "Pods-nRFBlinky-frameworks.sh"; sourceTree = "<group>"; };
@@ -247,6 +249,7 @@
 				A486A0AAAB9A1076A951EB6CC0A9191A /* CBMCentralManagerNative.swift */,
 				4DFF251D51CDC3C2681A2E1D36A4903A /* CBMDictionary.swift */,
 				0929699A7086849221958666A1B63192 /* CBMManagerTypes.swift */,
+				C0FFEE00D2CA9000000000000000A0B2 /* CBML2CAPChannel.swift */,
 				E229DCCB4AED2CED4A642F0E9A9EC13D /* CBMPeer.swift */,
 				566E37AEDC7E08FECFA6B00D425AFF6F /* CBMPeripheral.swift */,
 				A96CC838741BDE2E601CB3A54357AF27 /* CBMPeripheralDelegate.swift */,
@@ -589,6 +592,7 @@
 				4657CCD44DA1CF794C2E7D3C901D43CE /* CBMCentralManagerNative.swift in Sources */,
 				818E546C5C76C8291DB20B839F945D9C /* CBMDictionary.swift in Sources */,
 				6DDD1EF57DFDB829F77E2161A53C2A37 /* CBMManagerTypes.swift in Sources */,
+				C0FFEE00D2CA9000000000000000A0B1 /* CBML2CAPChannel.swift in Sources */,
 				2D07BE3C0DFC471429B46796206CA1EF /* CBMPeer.swift in Sources */,
 				9C7A53FC368FD102BA9DFDD6B2BD9AF0 /* CBMPeripheral.swift in Sources */,
 				FA6F2FF73971719C2DD7D914D04BAA0E /* CBMPeripheralDelegate.swift in Sources */,

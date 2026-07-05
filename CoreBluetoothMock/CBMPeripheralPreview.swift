@@ -53,6 +53,9 @@ import CoreBluetooth
     
     public let canSendWriteWithoutResponse: Bool = true
     public let ancsAuthorized: Bool = false
+    /// Endpoints of L2CAP channels open in the preview, kept to keep
+    /// the bound streams alive.
+    private var openL2CAPChannels: [(central: CBML2CAPChannelMock, peripheral: CBML2CAPChannelMock)] = []
     
     /// Creates the preview ``CBMPeripheral``.
     /// - Parameters:
@@ -116,7 +119,12 @@ import CoreBluetooth
     }
     
     open func openL2CAPChannel(_ PSM: CBML2CAPPSM) {
-        fatalError("Not available")
+        let endpoints = CBML2CAPChannelMock.channelPair(psm: PSM)
+        openL2CAPChannels.append(
+            (central: endpoints.centralEndpoint,
+             peripheral: endpoints.peripheralEndpoint)
+        )
+        delegate?.peripheral(self, didOpen: endpoints.centralEndpoint, error: nil)
     }
 }
 /*

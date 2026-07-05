@@ -46,4 +46,5 @@ like the ``CBMCentralManagerNative`` can interact with real devices.
 - ``supervisionTimeout``
 - ``isKnown``
 - ``services``
+- ``l2capPSMs``
 

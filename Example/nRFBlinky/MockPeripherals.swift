@@ -65,9 +65,76 @@ extension CBMServiceMock {
     
 }
 
+/// The PSM of the L2CAP channel published by the mock nRF Blinky.
+///
+/// Data sent to the channel is echoed back to the central.
+let blinkyL2CAPPSM: CBML2CAPPSM = 0x00C3
+
+/// A simple echo server for a mock L2CAP channel.
+///
+/// The handler schedules the streams of the peripheral-side endpoint on the
+/// main `RunLoop` and writes every received byte back to the sender.
+/// This mimics real device behavior: the app under test talks to the channel
+/// using the same `InputStream`/`OutputStream` API as with a physical device.
+private class L2CAPEchoHandler: NSObject, StreamDelegate {
+    let channel: CBML2CAPChannelMock
+    private var pendingData = Data()
+
+    init(channel: CBML2CAPChannelMock) {
+        self.channel = channel
+        super.init()
+        channel.inputStream.delegate = self
+        channel.outputStream.delegate = self
+        channel.inputStream.schedule(in: .main, forMode: .default)
+        channel.outputStream.schedule(in: .main, forMode: .default)
+        channel.inputStream.open()
+        channel.outputStream.open()
+    }
+
+    func close() {
+        channel.inputStream.remove(from: .main, forMode: .default)
+        channel.outputStream.remove(from: .main, forMode: .default)
+        channel.close()
+    }
+
+    func stream(_ aStream: Stream, handle eventCode: Stream.Event) {
+        switch eventCode {
+        case .hasBytesAvailable:
+            guard let inputStream = aStream as? InputStream else { return }
+            var buffer = [UInt8](repeating: 0, count: 1024)
+            while inputStream.hasBytesAvailable {
+                let bytesRead = inputStream.read(&buffer, maxLength: buffer.count)
+                guard bytesRead > 0 else { break }
+                pendingData.append(contentsOf: buffer[0..<bytesRead])
+            }
+            echoPendingData()
+        case .hasSpaceAvailable:
+            echoPendingData()
+        default:
+            break
+        }
+    }
+
+    private func echoPendingData() {
+        guard !pendingData.isEmpty, channel.outputStream.hasSpaceAvailable else {
+            return
+        }
+        let bytesWritten = pendingData.withUnsafeBytes { (pointer: UnsafeRawBufferPointer) -> Int in
+            guard let bytes = pointer.bindMemory(to: UInt8.self).baseAddress else {
+                return 0
+            }
+            return channel.outputStream.write(bytes, maxLength: pendingData.count)
+        }
+        if bytesWritten > 0 {
+            pendingData.removeFirst(bytesWritten)
+        }
+    }
+}
+
 private class BlinkyCBMPeripheralSpecDelegate: CBMPeripheralSpecDelegate {
     private var ledEnabled: Bool = false
     private var buttonPressed: Bool = false
+    private var echoHandlers: [L2CAPEchoHandler] = []
     
     private var ledData: Data {
         return ledEnabled ? Data([0x01]) : Data([0x00])
@@ -112,6 +179,20 @@ private class BlinkyCBMPeripheralSpecDelegate: CBMPeripheralSpecDelegate {
     func peripheral(_ peripheral: CBMPeripheralSpec, didDisconnect error: (any Error)?) {
         print("Central disconnected with error: \(error?.localizedDescription ?? "none")")
     }
+
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didOpenL2CAPChannel channel: CBML2CAPChannelMock) {
+        print("L2CAP channel with PSM \(channel.psm) opened, starting echo server")
+        echoHandlers.append(L2CAPEchoHandler(channel: channel))
+    }
+
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didCloseL2CAPChannel channel: CBML2CAPChannelMock) {
+        print("L2CAP channel with PSM \(channel.psm) closed")
+        if let index = echoHandlers.firstIndex(where: { $0.channel === channel }) {
+            echoHandlers.remove(at: index).close()
+        }
+    }
 }
 
 let blinky = CBMPeripheralSpec
@@ -131,11 +212,19 @@ let blinky = CBMPeripheralSpec
         connectionInterval: 0.150,
         supervisionTimeout: 0,
         mtu: 23)
+    .publishL2CAPChannel(withPSM: blinkyL2CAPPSM)
     .build()
 
 // This is how you may simulate Button click using a mock Blinky:
 //
 // blinky.simulateValueUpdate(Data([0x01]), for: .buttonCharacteristic)
+//
+// The mock Blinky also publishes an L2CAP channel with PSM `blinkyL2CAPPSM`,
+// which echoes back all received data. Open it using:
+//
+// peripheral.openL2CAPChannel(blinkyL2CAPPSM)
+//
+// The channel is returned to CBMPeripheralDelegate.peripheral(_:didOpen:error:).
 
 // MARK: - Mock Nordic HRM
 

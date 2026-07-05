@@ -102,9 +102,10 @@ public typealias CBMCharacteristicProperties = CBCharacteristicProperties
 /// The type of PSM identifiers.
 @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
 public typealias CBML2CAPPSM = CBL2CAPPSM
-/// A live L2CAP connection to a remote device.
-@available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
-public typealias CBML2CAPChannel = CBL2CAPChannel
+// CBML2CAPChannel used to be a typealias to CBL2CAPChannel, which made
+// mocking L2CAP channels impossible, as the native class cannot be
+// instantiated. It is now a protocol, defined in CBML2CAPChannel.swift,
+// to which the native CBL2CAPChannel conforms.
 /// The current authorization state of a Core Bluetooth manager.
 @available(iOS 13.0, macOS 10.15, tvOS 13.0, watchOS 6.0, *)
 public typealias CBMManagerAuthorization = CBManagerAuthorization
