@@ -340,6 +340,35 @@ public class CBMPeripheralSpec {
         CBMCentralManagerMock.peripheral(self, didUpdateValueFor: characteristic)
     }
     
+    /// Simulates data sent from the peripheral over an open L2CAP channel.
+    ///
+    /// The data is written to the channel of every central that has an open
+    /// L2CAP channel to the given PSM, and can be read from the central's
+    /// ``CBML2CAPChannel/inputStream``. This is the L2CAP counterpart of
+    /// ``simulateValueUpdate(_:for:)``.
+    ///
+    /// This method does nothing if no channel is open on the given PSM.
+    /// - Parameters:
+    ///   - data: The data to send to the central.
+    ///   - psm: The PSM of the channel to send the data on.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    public func simulateL2CAPData(_ data: Data, onPSM psm: CBML2CAPPSM) {
+        CBMCentralManagerMock.peripheral(self, didSendL2CAPData: data, onPSM: psm)
+    }
+
+    /// Simulates the peripheral closing an open L2CAP channel.
+    ///
+    /// All centrals with an open channel to the given PSM will receive
+    /// `Stream.Event.endEncountered` on the channel's
+    /// ``CBML2CAPChannel/inputStream``, and the
+    /// ``CBMPeripheralSpecDelegate/peripheral(_:didCloseL2CAPChannel:)-8f8mf``
+    /// will be called.
+    /// - Parameter psm: The PSM of the channel to close.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    public func simulateL2CAPDisconnection(psm: CBML2CAPPSM) {
+        CBMCentralManagerMock.peripheral(self, didCloseL2CAPChannelOnPSM: psm)
+    }
+
     /// Simulates a change in the advertising packet.
     ///
     /// The delays in the config will be applied from the time this method is called.

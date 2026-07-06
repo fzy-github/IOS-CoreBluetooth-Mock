@@ -116,3 +116,22 @@ Data written to the ``CBML2CAPChannel/outputStream`` of one endpoint can be read
 from the ``CBML2CAPChannel/inputStream`` of the other one, exactly as with a
 physical connection. Open channels are closed automatically when the device
 disconnects, notifying the spec delegate with `peripheral(_:didCloseL2CAPChannel:)`.
+
+For simple cases you don't need to hold the endpoint at all. Just as
+``CBMPeripheralSpec/simulateValueUpdate(_:for:)`` pushes a GATT notification,
+``CBMPeripheralSpec/simulateL2CAPData(_:onPSM:)`` pushes data to every central
+with an open channel on the given PSM, and
+``CBMPeripheralSpec/simulateL2CAPDisconnection(psm:)`` closes the channel from
+the peripheral side:
+
+```swift
+// Push data to the central; readable from the central's inputStream.
+device.simulateL2CAPData(Data([0x01]), onPSM: 0x00C3)
+// Close the channel from the peripheral side.
+device.simulateL2CAPDisconnection(psm: 0x00C3)
+```
+
+A complete, runnable example is the `l2capBlinky` mock device in the nRF Blinky
+sample (`Example/nRFBlinky/MockPeripherals.swift`). It mirrors the nRF Blinky's
+LED-control and button-notification functionality, but over an L2CAP channel
+instead of GATT characteristics, and is exercised by `L2CAPChannelTest`.

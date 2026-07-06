@@ -118,7 +118,11 @@ The mock implementation supports:
   peripheral may publish PSMs using `publishL2CAPChannel(withPSM:)` in the
   `CBMPeripheralSpec.Builder`; opened channels use real, connected
   `InputStream`/`OutputStream` pairs, so the app under test communicates exactly
-  like with a physical device,
+  like with a physical device. The peripheral side can be driven either from the
+  `CBMPeripheralSpecDelegate` (for interactive logic) or with
+  `simulateL2CAPData(_:onPSM:)` / `simulateL2CAPDisconnection(psm:)` (the L2CAP
+  counterparts of `simulateValueUpdate(_:for:)`). See the `l2capBlinky` device in
+  the nRF Blinky sample for a worked example,
 * simulation of device caching, MAC address changes, resets, and more.
 
 ## Documentation

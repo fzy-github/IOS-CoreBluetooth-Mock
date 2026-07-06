@@ -536,6 +536,54 @@ open class CBMCentralManagerMock: CBMCentralManager {
         }
     }
     
+    /// Simulates data sent from the peripheral over open L2CAP channels.
+    ///
+    /// The data is delivered to every connected central manager that has an
+    /// open L2CAP channel to the given PSM.
+    /// - Parameters:
+    ///   - peripheral: The peripheral that sends the data.
+    ///   - data: The data to send.
+    ///   - psm: The PSM of the channels to send the data on.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    internal static func peripheral(_ peripheral: CBMPeripheralSpec,
+                                    didSendL2CAPData data: Data,
+                                    onPSM psm: CBML2CAPPSM) {
+        // Is the peripheral simulated?
+        guard peripherals.contains(peripheral) else {
+            return
+        }
+        guard peripheral.virtualConnections > 0 else {
+            return
+        }
+        let existingManagers = CBMCentralManagerMock.mutex.sync {
+            managers.compactMap { $0.ref }
+        }
+        existingManagers.forEach { manager in
+            manager.peripherals[peripheral.identifier]?
+                .simulateIncomingL2CAPData(data, onPSM: psm)
+        }
+    }
+
+    /// Simulates the peripheral closing open L2CAP channels on the given PSM.
+    /// - Parameters:
+    ///   - peripheral: The peripheral that closes the channels.
+    ///   - psm: The PSM of the channels to close.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    internal static func peripheral(_ peripheral: CBMPeripheralSpec,
+                                    didCloseL2CAPChannelOnPSM psm: CBML2CAPPSM) {
+        // Is the peripheral simulated?
+        guard peripherals.contains(peripheral) else {
+            return
+        }
+        let existingManagers = CBMCentralManagerMock.mutex.sync {
+            managers.compactMap { $0.ref }
+        }
+        existingManagers.forEach { manager in
+            manager.peripherals[peripheral.identifier]?
+                .simulateL2CAPChannelClosure(onPSM: psm)
+        }
+    }
+
     /// Simulates a change in advertising packets for the given peripheral.
     ///
     /// The full advertising set is replaced with a new one and all timers are restarted.
@@ -1685,17 +1733,60 @@ open class CBMCentralManagerMock: CBMCentralManager {
 
     /// Closes all open L2CAP channels and notifies the mock peripheral
     /// delegate about each closed channel.
+    ///
+    /// Called when the peripheral disconnects.
     private func closeL2CAPChannels() {
         let channels = mutex.sync { () -> [(central: CBML2CAPChannelMock, peripheral: CBML2CAPChannelMock)] in
             let channels = openL2CAPChannels
             openL2CAPChannels.removeAll()
             return channels
         }
+        close(channels)
+    }
+
+    /// Simulates the peripheral closing open L2CAP channels on the given PSM.
+    /// - Parameter psm: The PSM of the channels to close.
+    fileprivate func simulateL2CAPChannelClosure(onPSM psm: CBML2CAPPSM) {
+        let channels = mutex.sync { () -> [(central: CBML2CAPChannelMock, peripheral: CBML2CAPChannelMock)] in
+            let matching = openL2CAPChannels.filter { $0.peripheral.psm == psm }
+            openL2CAPChannels.removeAll { $0.peripheral.psm == psm }
+            return matching
+        }
+        queue.async { [weak self] in
+            self?.close(channels)
+        }
+    }
+
+    /// Closes the given channel endpoints and notifies the mock peripheral
+    /// delegate about each closed channel.
+    ///
+    /// Only the peripheral-side endpoint is closed. This delivers
+    /// `Stream.Event.endEncountered` to the central's ``CBML2CAPChannel/inputStream``,
+    /// exactly as a real peer-initiated disconnection does. The central app is
+    /// then responsible for closing its own streams in response, as with a real
+    /// `CBL2CAPChannel`.
+    private func close(_ channels: [(central: CBML2CAPChannelMock, peripheral: CBML2CAPChannelMock)]) {
         channels.forEach { endpoints in
-            endpoints.central.close()
             endpoints.peripheral.close()
             mock.connectionDelegate?.peripheral(mock,
                                                 didCloseL2CAPChannel: endpoints.peripheral)
+        }
+    }
+
+    /// Writes data pushed with ``CBMPeripheralSpec/simulateL2CAPData(_:onPSM:)``
+    /// to the peripheral-side endpoint of every open channel on the given PSM.
+    /// - Parameters:
+    ///   - data: The data to send to the central.
+    ///   - psm: The PSM of the channels to send the data on.
+    fileprivate func simulateIncomingL2CAPData(_ data: Data, onPSM psm: CBML2CAPPSM) {
+        let endpoints = mutex.sync {
+            openL2CAPChannels.filter { $0.peripheral.psm == psm }
+        }
+        guard !endpoints.isEmpty else {
+            return
+        }
+        queue.async {
+            endpoints.forEach { $0.peripheral.send(data) }
         }
     }
     

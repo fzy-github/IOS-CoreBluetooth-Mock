@@ -22,6 +22,8 @@ like the ``CBMCentralManagerNative`` can interact with real devices.
 
 - ``simulateProximityChange(_:)``
 - ``simulateValueUpdate(_:for:)``
+- ``simulateL2CAPData(_:onPSM:)``
+- ``simulateL2CAPDisconnection(psm:)``
 - ``simulateAdvertisementChange(_:)``
 - ``simulateDisconnection(withError:)``
 - ``simulateReset()``

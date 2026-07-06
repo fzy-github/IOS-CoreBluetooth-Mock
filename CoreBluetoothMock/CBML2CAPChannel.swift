@@ -105,6 +105,40 @@ open class CBML2CAPChannelMock: NSObject, CBML2CAPChannel {
         outputStream.close()
     }
 
+    /// Writes the given data to this endpoint's ``outputStream``, so it can be
+    /// read from the other endpoint's ``inputStream``.
+    ///
+    /// The output stream is opened if needed. This is used internally to
+    /// deliver data pushed with
+    /// ``CBMPeripheralSpec/simulateL2CAPData(_:onPSM:)``.
+    /// - Parameter data: The data to send.
+    /// - Returns: The number of bytes written.
+    @discardableResult
+    internal func send(_ data: Data) -> Int {
+        guard !data.isEmpty else {
+            return 0
+        }
+        if outputStream.streamStatus == .notOpen {
+            outputStream.open()
+        }
+        var totalWritten = 0
+        data.withUnsafeBytes { (pointer: UnsafeRawBufferPointer) in
+            guard let base = pointer.bindMemory(to: UInt8.self).baseAddress else {
+                return
+            }
+            // Bound streams accept data up to their buffer size. Test/control
+            // payloads are small, so a bounded loop over available space is
+            // sufficient without spinning a run loop.
+            while totalWritten < data.count && outputStream.hasSpaceAvailable {
+                let written = outputStream.write(base + totalWritten,
+                                                 maxLength: data.count - totalWritten)
+                guard written > 0 else { break }
+                totalWritten += written
+            }
+        }
+        return totalWritten
+    }
+
     /// Creates a pair of connected L2CAP channel endpoints.
     ///
     /// Data written to the output stream of one endpoint can be read from the

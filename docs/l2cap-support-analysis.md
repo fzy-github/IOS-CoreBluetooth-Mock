@@ -1,14 +1,22 @@
 # CoreBluetoothMock L2CAP Support Analysis
 
-> **Status: implemented.** L2CAP mocking has been added following options 1–5 below:
-> `CBML2CAPChannel` is now a protocol (with the native `CBL2CAPChannel` conforming to it,
-> and a stream-backed `CBML2CAPChannelMock` for simulation), PSMs are published on
-> `CBMPeripheralSpec` via `Builder.publishL2CAPChannel(withPSM:)`, channel open requests
-> and channel lifecycle events are delivered to `CBMPeripheralSpecDelegate`
-> (`didReceiveL2CAPChannelOpenRequest`, `didOpenL2CAPChannel`, `didCloseL2CAPChannel`),
-> `CBMPeripheralMock.openL2CAPChannel(_:)` implements the open/close lifecycle, the
-> nRF Blinky example publishes an echo channel, and unit tests cover the new API
-> (`Example/Tests/L2CAPTest.swift`).
+> **Status: implemented and verified.** L2CAP mocking has been added following
+> options 1–5 below:
+> - `CBML2CAPChannel` is now a protocol (with the native `CBL2CAPChannel` conforming
+>   to it, and a stream-backed `CBML2CAPChannelMock` built from bound stream pairs).
+> - PSMs are published on `CBMPeripheralSpec` via `Builder.publishL2CAPChannel(withPSM:)`.
+> - Channel open requests and lifecycle events are delivered to `CBMPeripheralSpecDelegate`
+>   (`didReceiveL2CAPChannelOpenRequest`, `didOpenL2CAPChannel`, `didCloseL2CAPChannel`).
+> - Peripheral-driven simulation helpers `CBMPeripheralSpec.simulateL2CAPData(_:onPSM:)`
+>   and `simulateL2CAPDisconnection(psm:)` mirror `simulateValueUpdate(_:for:)`.
+> - `CBMPeripheralMock.openL2CAPChannel(_:)` implements the open/close lifecycle;
+>   channels close automatically on disconnection, delivering `.endEncountered` to
+>   the central's input stream.
+> - The `blinky` example device remains faithful to the real (GATT-only) LBS firmware;
+>   a dedicated `l2capBlinky` device mirrors its LED/Button functionality over L2CAP.
+> - Unit tests in `Example/Tests/L2CAPChannelTest.swift` (8 tests) pass on the iOS
+>   simulator, alongside the rest of the suite (the pre-existing, order-dependent
+>   `ResetTest` flakiness is unrelated to this change).
 
 ## Repository structure
 - **Core module (`CoreBluetoothMock/`)** – wraps native CoreBluetooth types and implements simulator-friendly mocks. Key pieces include `CBMCentralManagerMock` for central role behavior, the `CBMPeripheralSpec` builder that describes emulated peripherals, `CBMPeripheralMock` which exposes the CoreBluetooth-like API to app code, and the spec delegate protocol that supplies per-device logic.
