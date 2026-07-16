@@ -215,6 +215,9 @@ class L2CAPBlinkyCBMPeripheralSpecDelegate: CBMPeripheralSpecDelegate {
     private(set) var ledEnabled: Bool = false
     /// Called whenever the LED state changes, for observation in tests.
     var onLEDChange: ((Bool) -> Void)?
+    /// When set, L2CAP channel open requests are rejected with this error,
+    /// simulating a device refusing the channel (e.g. insufficient encryption).
+    var channelOpenError: Error?
     private var buttonPressed: Bool = false
     /// Active readers, keyed by the peripheral-side channel endpoint.
     private var readers: [ObjectIdentifier: L2CAPBlinkyReader] = [:]
@@ -222,6 +225,20 @@ class L2CAPBlinkyCBMPeripheralSpecDelegate: CBMPeripheralSpecDelegate {
     func reset() {
         ledEnabled = false
         buttonPressed = false
+        channelOpenError = nil
+    }
+
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didReceiveL2CAPChannelOpenRequest psm: CBML2CAPPSM)
+            -> Result<Void, Error> {
+        if let error = channelOpenError {
+            return .failure(error)
+        }
+        // Same as the default implementation: accept published PSMs.
+        guard peripheral.l2capPSMs.contains(psm) else {
+            return .failure(CBMError(.unknown))
+        }
+        return .success(())
     }
 
     func peripheral(_ peripheral: CBMPeripheralSpec,

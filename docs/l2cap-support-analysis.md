@@ -14,9 +14,11 @@
 >   the central's input stream.
 > - The `blinky` example device remains faithful to the real (GATT-only) LBS firmware;
 >   a dedicated `l2capBlinky` device mirrors its LED/Button functionality over L2CAP.
-> - Unit tests in `Example/Tests/L2CAPChannelTest.swift` (8 tests) pass on the iOS
+> - Unit tests in `Example/Tests/L2CAPChannelTest.swift` (11 tests) pass on the iOS
 >   simulator, alongside the rest of the suite (the pre-existing, order-dependent
 >   `ResetTest` flakiness is unrelated to this change).
+> - The implementation was developed against `docs/l2cap-implementation-plan.md`;
+>   deliberate deviations from that plan are documented in its status header.
 
 ## Repository structure
 - **Core module (`CoreBluetoothMock/`)** – wraps native CoreBluetooth types and implements simulator-friendly mocks. Key pieces include `CBMCentralManagerMock` for central role behavior, the `CBMPeripheralSpec` builder that describes emulated peripherals, `CBMPeripheralMock` which exposes the CoreBluetooth-like API to app code, and the spec delegate protocol that supplies per-device logic.

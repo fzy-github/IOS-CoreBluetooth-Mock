@@ -220,6 +220,46 @@ class L2CAPChannelTest: XCTestCase {
         wait(for: [failed], timeout: 3)
     }
 
+    func testOpenL2CAPChannelRejectedByDevice() {
+        let peripheral = connect()
+
+        // The device refuses the channel, e.g. due to insufficient encryption.
+        l2capBlinkyDelegate.channelOpenError = CBMATTError(.insufficientEncryption)
+        defer { l2capBlinkyDelegate.channelOpenError = nil }
+
+        let rejected = XCTestExpectation(description: "Open rejected")
+        peripheralDelegate.didOpenChannel = { _, channel, error in
+            XCTAssertNil(channel)
+            XCTAssertEqual((error as? CBMATTError)?.code, .insufficientEncryption)
+            rejected.fulfill()
+        }
+        peripheral.openL2CAPChannel(testPSM)
+        wait(for: [rejected], timeout: 3)
+    }
+
+    func testOpenL2CAPChannelWhenNotConnected() {
+        // Discover the device, but do not connect.
+        var discovered: CBMPeripheral!
+        let found = XCTestExpectation(description: "Discovered")
+        managerDelegate.didDiscover = { central, peripheral, _, _ in
+            guard peripheral.identifier == l2capBlinky.identifier else { return }
+            discovered = peripheral
+            central.stopScan()
+            found.fulfill()
+        }
+        manager.scanForPeripherals(withServices: nil)
+        wait(for: [found], timeout: 3)
+
+        // Opening a channel on a disconnected peripheral is an API misuse
+        // and must not deliver any callback.
+        let noCallback = XCTestExpectation(description: "No callback")
+        noCallback.isInverted = true
+        discovered.delegate = peripheralDelegate
+        peripheralDelegate.didOpenChannel = { _, _, _ in noCallback.fulfill() }
+        discovered.openL2CAPChannel(testPSM)
+        wait(for: [noCallback], timeout: 1)
+    }
+
     // MARK: - Data exchange
 
     func testInitialButtonStateOnOpen() {
@@ -313,6 +353,20 @@ class L2CAPChannelTest: XCTestCase {
         wait(for: [streamEnded], timeout: 3)
 
         XCTAssertEqual(channel.inputStream.streamStatus, .closed)
+    }
+
+    func testL2CAPChannelClosedOnPowerOff() {
+        let peripheral = connect()
+        let channel = openChannel(on: peripheral)
+        // Drain the buffered initial state byte.
+        XCTAssertEqual(read(1, from: channel.inputStream), Data([0x00]))
+
+        let streamEnded = expectStreamEnd(on: channel)
+        CBMCentralManagerMock.simulatePowerOff()
+        wait(for: [streamEnded], timeout: 3)
+
+        XCTAssertEqual(channel.inputStream.streamStatus, .closed)
+        XCTAssertEqual(channel.outputStream.streamStatus, .closed)
     }
 
     /// Observes the central's input stream and fulfills when the peer closes it,
