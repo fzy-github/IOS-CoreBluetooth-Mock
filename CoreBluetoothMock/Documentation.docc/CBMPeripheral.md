@@ -47,11 +47,17 @@
 
 ### Working with L2CAP Channels
 
-L2CAP features are not supported by this library.
+An L2CAP channel can be opened to a mock peripheral that published one using
+``CBMPeripheralSpec/Builder/publishL2CAPChannel(withPSM:)``. The channel is
+returned as a ``CBML2CAPChannelMock``, with the streams connected to the
+peripheral-side endpoint delivered to `peripheral(_:didOpenL2CAPChannel:)`
+of ``CBMPeripheralSpecDelegate``.
+On physical devices the native `CBL2CAPChannel` is returned.
 
 - ``openL2CAPChannel(_:)``
 - ``CBML2CAPPSM``
 - ``CBML2CAPChannel``
+- ``CBML2CAPChannelMock``
 
 ### Working with Apple Notification Center Service (ANCS)
 

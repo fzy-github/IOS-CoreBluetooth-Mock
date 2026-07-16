@@ -79,3 +79,59 @@ should mimic the behavior of the real device as much as possible to make the tes
 To test how the app handles connection interruptions, the mock connection can be terminated using
 ``CBMPeripheralSpec/simulateReset()``, ``CBMPeripheralSpec/simulateDisconnection(withError:)`` or
 ``CBMPeripheralSpec/simulateProximityChange(_:)`` with parameter ``CBMProximity/outOfRange``.
+
+### L2CAP Channels
+
+A mock peripheral may publish L2CAP channels using
+``CBMPeripheralSpec/Builder/publishL2CAPChannel(withPSM:)``:
+
+```swift
+let device = CBMPeripheralSpec
+    .simulatePeripheral(proximity: .near)
+    // ... advertising and connectable configuration ...
+    .publishL2CAPChannel(withPSM: 0x00C3)
+    .build()
+```
+
+When the application opens a channel using ``CBMPeripheral/openL2CAPChannel(_:)``,
+the ``CBMPeripheralSpecDelegate`` receives `peripheral(_:didReceiveL2CAPChannelOpenRequest:)`,
+which may accept or reject the request. The default implementation accepts all
+published PSMs. When accepted, a pair of connected ``CBML2CAPChannelMock`` endpoints
+is created: the central-side endpoint is returned to the application's
+``CBMPeripheralDelegate``, and the peripheral-side endpoint is delivered to
+`peripheral(_:didOpenL2CAPChannel:)` of the spec delegate, where the mock
+implementation can read and write data using the streams, emulating the real device:
+
+```swift
+func peripheral(_ peripheral: CBMPeripheralSpec,
+                didOpenL2CAPChannel channel: CBML2CAPChannelMock) {
+    channel.inputStream.open()
+    channel.outputStream.open()
+    // Read data written by the application from channel.inputStream and
+    // write responses to channel.outputStream, e.g. using a StreamDelegate.
+}
+```
+
+Data written to the ``CBML2CAPChannel/outputStream`` of one endpoint can be read
+from the ``CBML2CAPChannel/inputStream`` of the other one, exactly as with a
+physical connection. Open channels are closed automatically when the device
+disconnects, notifying the spec delegate with `peripheral(_:didCloseL2CAPChannel:)`.
+
+For simple cases you don't need to hold the endpoint at all. Just as
+``CBMPeripheralSpec/simulateValueUpdate(_:for:)`` pushes a GATT notification,
+``CBMPeripheralSpec/simulateL2CAPData(_:onPSM:)`` pushes data to every central
+with an open channel on the given PSM, and
+``CBMPeripheralSpec/simulateL2CAPDisconnection(psm:)`` closes the channel from
+the peripheral side:
+
+```swift
+// Push data to the central; readable from the central's inputStream.
+device.simulateL2CAPData(Data([0x01]), onPSM: 0x00C3)
+// Close the channel from the peripheral side.
+device.simulateL2CAPDisconnection(psm: 0x00C3)
+```
+
+A complete, runnable example is the `l2capBlinky` mock device in the nRF Blinky
+sample (`Example/nRFBlinky/MockPeripherals.swift`). It mirrors the nRF Blinky's
+LED-control and button-notification functionality, but over an L2CAP channel
+instead of GATT characteristics, and is exercised by `L2CAPChannelTest`.

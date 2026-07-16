@@ -156,6 +156,12 @@ public class CBMPeripheralSpec {
     
     /// List of services available for service discovery.
     public internal(set) var services: [CBMServiceMock]?
+    /// List of Protocol/Service Multiplexers (PSMs) of L2CAP channels published
+    /// by the peripheral.
+    ///
+    /// A mock central manager can open an L2CAP channel to any of the published
+    /// PSMs using ``CBMPeripheral/openL2CAPChannel(_:)``.
+    public internal(set) var l2capPSMs: [CBML2CAPPSM]
     /// The connection interval.
     public let connectionInterval: TimeInterval?
     /// The MTU (Maximum Transfer Unit).
@@ -194,6 +200,7 @@ public class CBMPeripheralSpec {
         isKnown: Bool,
         advertisement: [CBMAdvertisementConfig]?,
         services: [CBMServiceMock]?,
+        l2capPSMs: [CBML2CAPPSM],
         connectionInterval: TimeInterval?,
         supervisionTimeout: TimeInterval?,
         mtu: Int?,
@@ -206,6 +213,7 @@ public class CBMPeripheralSpec {
         self.isKnown = isKnown
         self.advertisement = advertisement
         self.services = services
+        self.l2capPSMs = l2capPSMs
         self.connectionInterval = connectionInterval
         self.mtu = mtu
         self.supervisionTimeout = supervisionTimeout
@@ -332,6 +340,35 @@ public class CBMPeripheralSpec {
         CBMCentralManagerMock.peripheral(self, didUpdateValueFor: characteristic)
     }
     
+    /// Simulates data sent from the peripheral over an open L2CAP channel.
+    ///
+    /// The data is written to the channel of every central that has an open
+    /// L2CAP channel to the given PSM, and can be read from the central's
+    /// ``CBML2CAPChannel/inputStream``. This is the L2CAP counterpart of
+    /// ``simulateValueUpdate(_:for:)``.
+    ///
+    /// This method does nothing if no channel is open on the given PSM.
+    /// - Parameters:
+    ///   - data: The data to send to the central.
+    ///   - psm: The PSM of the channel to send the data on.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    public func simulateL2CAPData(_ data: Data, onPSM psm: CBML2CAPPSM) {
+        CBMCentralManagerMock.peripheral(self, didSendL2CAPData: data, onPSM: psm)
+    }
+
+    /// Simulates the peripheral closing an open L2CAP channel.
+    ///
+    /// All centrals with an open channel to the given PSM will receive
+    /// `Stream.Event.endEncountered` on the channel's
+    /// ``CBML2CAPChannel/inputStream``, and the
+    /// ``CBMPeripheralSpecDelegate/peripheral(_:didCloseL2CAPChannel:)-8f8mf``
+    /// will be called.
+    /// - Parameter psm: The PSM of the channel to close.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    public func simulateL2CAPDisconnection(psm: CBML2CAPPSM) {
+        CBMCentralManagerMock.peripheral(self, didCloseL2CAPChannelOnPSM: psm)
+    }
+
     /// Simulates a change in the advertising packet.
     ///
     /// The delays in the config will be applied from the time this method is called.
@@ -393,6 +430,8 @@ public class CBMPeripheralSpec {
         private var advertisement: [CBMAdvertisementConfig]? = nil
         /// List of services with implementation.
         private var services: [CBMServiceMock]? = nil
+        /// List of PSMs of published L2CAP channels.
+        private var l2capPSMs: [CBML2CAPPSM] = []
         /// The connection interval, in seconds.
         private var connectionInterval: TimeInterval? = nil
         /// The MTU (Maximum Transfer Unit). Min value is 23, max 517.
@@ -509,6 +548,30 @@ public class CBMPeripheralSpec {
             return self
         }
         
+        /// Publishes an L2CAP channel with the given Protocol/Service
+        /// Multiplexer (PSM).
+        ///
+        /// A mock central manager will be able to open an L2CAP channel to
+        /// the published PSM using ``CBMPeripheral/openL2CAPChannel(_:)``
+        /// when the peripheral is connected. The peripheral-side endpoint of
+        /// the opened channel will be delivered to the
+        /// `peripheral(_:didOpenL2CAPChannel:)` of ``CBMPeripheralSpecDelegate``.
+        ///
+        /// This method may be called multiple times to publish multiple
+        /// channels. The device must also be made connectable using
+        /// ``connectable(name:services:delegate:connectionInterval:supervisionTimeout:mtu:)``
+        /// or ``connected(name:services:delegate:connectionInterval:supervisionTimeout:mtu:)``.
+        /// - Parameter psm: The PSM of the published channel. Dynamic PSMs on
+        ///                  real devices are in range 0x0080-0x00FF.
+        /// - Returns: The builder.
+        @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+        public func publishL2CAPChannel(withPSM psm: CBML2CAPPSM) -> Builder {
+            if !l2capPSMs.contains(psm) {
+                l2capPSMs.append(psm)
+            }
+            return self
+        }
+
         /// Make the peripheral available through
         /// ``CBMCentralManagerMock/retrievePeripherals(withIdentifiers:)``
         /// without scanning.
@@ -530,6 +593,7 @@ public class CBMPeripheralSpec {
                 isKnown: isKnown,
                 advertisement: advertisement,
                 services: services,
+                l2capPSMs: l2capPSMs,
                 connectionInterval: connectionInterval,
                 supervisionTimeout: supervisionTimeout,
                 mtu: mtu,

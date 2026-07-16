@@ -68,7 +68,7 @@ extension CBMServiceMock {
 private class BlinkyCBMPeripheralSpecDelegate: CBMPeripheralSpecDelegate {
     private var ledEnabled: Bool = false
     private var buttonPressed: Bool = false
-    
+
     private var ledData: Data {
         return ledEnabled ? Data([0x01]) : Data([0x00])
     }
@@ -136,6 +136,172 @@ let blinky = CBMPeripheralSpec
 // This is how you may simulate Button click using a mock Blinky:
 //
 // blinky.simulateValueUpdate(Data([0x01]), for: .buttonCharacteristic)
+
+// MARK: - Mock nRF Blinky over L2CAP
+
+// The `blinky` device above emulates the real Nordic LED Button Service (LBS)
+// firmware, which communicates over GATT. `l2capBlinky` below is a fictional
+// variant that exposes the *same* functionality — controlling an LED and
+// receiving button notifications — but over an L2CAP Connection Oriented
+// Channel (CoC) instead of GATT characteristics. It demonstrates how to mock
+// L2CAP communication.
+//
+// Protocol over the L2CAP stream (each message is a single byte):
+//  * central → peripheral: 0x01 turns the LED on, 0x00 turns it off
+//    (mirroring a GATT write of Data([0x01]) / Data([0x00]) to the LED
+//    characteristic),
+//  * peripheral → central: 0x01 means the button was pressed, 0x00 released.
+//    On channel open the device sends the current button state.
+
+/// The PSM (Protocol/Service Multiplexer) of the L2CAP channel published by
+/// the mock nRF Blinky over L2CAP. Dynamic PSMs are in range 0x0080–0x00FF.
+let l2capBlinkyPSM: CBML2CAPPSM = 0x0080
+
+extension CBMServiceMock {
+
+    // A dedicated service instance for the L2CAP Blinky. A separate instance
+    // (not the shared `.blinkyService`) is required, as the library identifies
+    // services by instance. The device communicates over L2CAP, so it only
+    // exposes a minimal Device Information service for GATT.
+    static let l2capBlinkyService = CBMServiceMock(
+        type: CBMUUID(string: "180A"), primary: true
+    )
+}
+
+/// Reads LED commands sent by the central over the peripheral-side endpoint of
+/// an L2CAP channel.
+///
+/// The reader schedules the endpoint's `inputStream` on the main `RunLoop` and
+/// reports every received byte. It only reads; button notifications are pushed
+/// back to the central using ``CBMPeripheralSpec/simulateL2CAPData(_:onPSM:)``,
+/// so the two directions never write to the same stream.
+private class L2CAPBlinkyReader: NSObject, StreamDelegate {
+    let channel: CBML2CAPChannelMock
+    private let onCommand: (UInt8) -> Void
+
+    init(channel: CBML2CAPChannelMock, onCommand: @escaping (UInt8) -> Void) {
+        self.channel = channel
+        self.onCommand = onCommand
+        super.init()
+        channel.inputStream.delegate = self
+        channel.inputStream.schedule(in: .main, forMode: .default)
+        channel.inputStream.open()
+    }
+
+    func close() {
+        channel.inputStream.remove(from: .main, forMode: .default)
+        channel.inputStream.close()
+    }
+
+    func stream(_ aStream: Stream, handle eventCode: Stream.Event) {
+        guard eventCode.contains(.hasBytesAvailable),
+              let inputStream = aStream as? InputStream else {
+            return
+        }
+        var buffer = [UInt8](repeating: 0, count: 64)
+        while inputStream.hasBytesAvailable {
+            let bytesRead = inputStream.read(&buffer, maxLength: buffer.count)
+            guard bytesRead > 0 else { break }
+            for i in 0..<bytesRead {
+                onCommand(buffer[i])
+            }
+        }
+    }
+}
+
+// Not `private`, so unit tests can observe the LED state via `@testable import`.
+class L2CAPBlinkyCBMPeripheralSpecDelegate: CBMPeripheralSpecDelegate {
+    /// The current LED state, updated from commands received over L2CAP.
+    private(set) var ledEnabled: Bool = false
+    /// Called whenever the LED state changes, for observation in tests.
+    var onLEDChange: ((Bool) -> Void)?
+    /// When set, L2CAP channel open requests are rejected with this error,
+    /// simulating a device refusing the channel (e.g. insufficient encryption).
+    var channelOpenError: Error?
+    private var buttonPressed: Bool = false
+    /// Active readers, keyed by the peripheral-side channel endpoint.
+    private var readers: [ObjectIdentifier: L2CAPBlinkyReader] = [:]
+
+    func reset() {
+        ledEnabled = false
+        buttonPressed = false
+        channelOpenError = nil
+    }
+
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didReceiveL2CAPChannelOpenRequest psm: CBML2CAPPSM)
+            -> Result<Void, Error> {
+        if let error = channelOpenError {
+            return .failure(error)
+        }
+        // Same as the default implementation: accept published PSMs.
+        guard peripheral.l2capPSMs.contains(psm) else {
+            return .failure(CBMError(.unknown))
+        }
+        return .success(())
+    }
+
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didOpenL2CAPChannel channel: CBML2CAPChannelMock) {
+        // Start reading LED commands from the central.
+        readers[ObjectIdentifier(channel)] = L2CAPBlinkyReader(channel: channel) { [weak self] byte in
+            self?.ledEnabled = byte != 0x00
+            self?.onLEDChange?(byte != 0x00)
+        }
+        // Send the current button state as the initial snapshot.
+        peripheral.simulateL2CAPData(Data([buttonPressed ? 0x01 : 0x00]),
+                                     onPSM: channel.psm)
+    }
+
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didCloseL2CAPChannel channel: CBML2CAPChannelMock) {
+        readers.removeValue(forKey: ObjectIdentifier(channel))?.close()
+    }
+}
+
+let l2capBlinkyDelegate = L2CAPBlinkyCBMPeripheralSpecDelegate()
+
+let l2capBlinky = CBMPeripheralSpec
+    .simulatePeripheral(proximity: .outOfRange)
+    .advertising(
+        advertisementData: [
+            CBMAdvertisementDataLocalNameKey    : "nRF Blinky L2CAP",
+            CBMAdvertisementDataServiceUUIDsKey : [CBMUUID(string: "180A")],
+            CBMAdvertisementDataIsConnectable   : true as NSNumber
+        ],
+        withInterval: 0.250,
+        alsoWhenConnected: false)
+    .connectable(
+        name: "nRF Blinky L2CAP",
+        services: [.l2capBlinkyService],
+        delegate: l2capBlinkyDelegate,
+        connectionInterval: 0.150,
+        supervisionTimeout: 0,
+        mtu: 23)
+    .publishL2CAPChannel(withPSM: l2capBlinkyPSM)
+    .build()
+
+extension CBMPeripheralSpec {
+
+    /// Simulates a button state change on the mock nRF Blinky over L2CAP.
+    ///
+    /// The new state is sent to all centrals with an open L2CAP channel as a
+    /// single byte (0x01 pressed, 0x00 released).
+    /// - Parameter pressed: Whether the button is pressed.
+    func simulateL2CAPBlinkyButton(pressed: Bool) {
+        simulateL2CAPData(Data([pressed ? 0x01 : 0x00]), onPSM: l2capBlinkyPSM)
+    }
+}
+
+// This is how you may open the L2CAP channel and control the LED from an app:
+//
+// peripheral.openL2CAPChannel(l2capBlinkyPSM)
+// // in peripheral(_:didOpen:error:), after opening channel.outputStream:
+// channel.outputStream.write([0x01], maxLength: 1) // turn the LED on
+//
+// And how to simulate a button press from the peripheral side:
+//
+// l2capBlinky.simulateL2CAPBlinkyButton(pressed: true)
 
 // MARK: - Mock Nordic HRM
 

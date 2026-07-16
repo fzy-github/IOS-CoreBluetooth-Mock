@@ -80,6 +80,7 @@ Keys used to pass state restoration options to the central manager initializer.
 - ``CBMPeripheralState``
 - ``CBML2CAPPSM``
 - ``CBML2CAPChannel``
+- ``CBML2CAPChannelMock``
 
 ### Peripheral Connection Options
 

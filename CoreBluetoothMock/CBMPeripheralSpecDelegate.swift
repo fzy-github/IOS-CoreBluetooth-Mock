@@ -195,6 +195,50 @@ public protocol CBMPeripheralSpecDelegate {
     func peripheral(_ peripheral: CBMPeripheralSpec,
                     didUpdateNotificationStateFor characteristic: CBMCharacteristicMock,
                     error: Error?)
+
+    /// This method will be called when the mock central manager requested opening
+    /// an L2CAP channel using ``CBMPeripheral/openL2CAPChannel(_:)``.
+    ///
+    /// The default implementation accepts the request if the PSM was published
+    /// using ``CBMPeripheralSpec/Builder/publishL2CAPChannel(withPSM:)``,
+    /// and rejects it with ``CBMError`` otherwise.
+    /// - Parameters:
+    ///   - peripheral: The target peripheral specification.
+    ///   - psm: The Protocol/Service Multiplexer (PSM) of the requested channel.
+    /// - Returns: Success, or the reason of failure. The returned error will be
+    ///            returned to the `peripheral(_:didOpen:error:)` of ``CBMPeripheralDelegate``.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didReceiveL2CAPChannelOpenRequest psm: CBML2CAPPSM)
+        -> Result<Void, Error>
+
+    /// This method will be called when an L2CAP channel has been opened from a
+    /// mock central manager.
+    ///
+    /// The given channel is the peripheral-side endpoint. Data written by the
+    /// central manager to its ``CBML2CAPChannel/outputStream`` can be read
+    /// from this channel's ``CBML2CAPChannel/inputStream``, and data written
+    /// to this channel's ``CBML2CAPChannel/outputStream`` will be delivered
+    /// to the central manager's ``CBML2CAPChannel/inputStream``.
+    ///
+    /// The streams must be opened before use. Use this method to emulate the
+    /// device's behavior on the channel, e.g. by scheduling the streams on a
+    /// `RunLoop` and reacting to stream events.
+    /// - Parameters:
+    ///   - peripheral: The target peripheral specification.
+    ///   - channel: The peripheral-side endpoint of the opened channel.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didOpenL2CAPChannel channel: CBML2CAPChannelMock)
+
+    /// This method will be called when an open L2CAP channel was closed, e.g.
+    /// due to the device disconnecting.
+    /// - Parameters:
+    ///   - peripheral: The target peripheral specification.
+    ///   - channel: The peripheral-side endpoint of the closed channel.
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didCloseL2CAPChannel channel: CBML2CAPChannelMock)
 }
 
 public extension CBMPeripheralSpecDelegate {
@@ -289,6 +333,29 @@ public extension CBMPeripheralSpecDelegate {
     func peripheral(_ peripheral: CBMPeripheralSpec,
                     didUpdateNotificationStateFor characteristic: CBMCharacteristicMock,
                     error: Error?) {
+        // Empty default implementation
+    }
+
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didReceiveL2CAPChannelOpenRequest psm: CBML2CAPPSM)
+        -> Result<Void, Error> {
+            if peripheral.l2capPSMs.contains(psm) {
+                return .success(())
+            } else {
+                return .failure(CBMError(.unknown))
+            }
+    }
+
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didOpenL2CAPChannel channel: CBML2CAPChannelMock) {
+        // Empty default implementation
+    }
+
+    @available(iOS 11.0, tvOS 11.0, watchOS 4.0, *)
+    func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didCloseL2CAPChannel channel: CBML2CAPChannelMock) {
         // Empty default implementation
     }
 

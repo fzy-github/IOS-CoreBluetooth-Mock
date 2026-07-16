@@ -30,3 +30,11 @@ The default implementation will successfully return all requested attributes. Th
 - ``peripheral(_:didReceiveSetNotifyRequest:for:)-9r03q``
 - ``peripheral(_:didUpdateNotificationStateFor:error:)-4aash``
 
+
+### Handling L2CAP Channels
+
+The default implementation accepts channel open requests for published PSMs.
+
+- ``peripheral(_:didReceiveL2CAPChannelOpenRequest:)``
+- ``peripheral(_:didOpenL2CAPChannel:)``
+- ``peripheral(_:didCloseL2CAPChannel:)``
