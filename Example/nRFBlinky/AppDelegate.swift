@@ -62,15 +62,17 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
                 }
             }
             CBMCentralManagerMock.simulateInitialState(.poweredOn)
-            CBMCentralManagerMock.simulatePeripherals([blinky, hrm, thingy])
+            CBMCentralManagerMock.simulatePeripherals([blinky, l2capBlinky, hrm, thingy])
 
             // Simulate state restoration.
             CBMCentralManagerMock.simulateStateRestoration = { identifierKey in
                 if identifierKey == "no.nordicsemi.blinky" {
                     return [
-                        // When the app was killed it was scanning with the LBS Service UUID filter.
+                        // When the app was killed it was scanning with the LBS Service UUID filter
+                        // and the L2CAP Blinky Service UUID filter.
                         CBMCentralManagerRestoredStateScanServicesKey: [
-                            CBMUUID.nordicBlinkyService
+                            CBMUUID.nordicBlinkyService,
+                            CBMUUID.l2capBlinkyService
                         ],
                         // Also, the app was scanning with the "Allow Duplicates" option enabled.
                         CBMCentralManagerRestoredStateScanOptionsKey: [
@@ -89,6 +91,7 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 
             // Simulate range changes using:
             blinky.simulateProximityChange(.immediate)
+            l2capBlinky.simulateProximityChange(.immediate)
             hrm.simulateProximityChange(.near)
             thingy.simulateProximityChange(.far)
             

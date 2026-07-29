@@ -152,19 +152,41 @@ let blinky = CBMPeripheralSpec
 //    characteristic),
 //  * peripheral → central: 0x01 means the button was pressed, 0x00 released.
 //    On channel open the device sends the current button state.
+//
+// The device advertises with a proprietary L2CAP Blinky Service. The service
+// contains a single read-only characteristic returning the PSM of the L2CAP
+// channel (UInt16, little endian) — the common real-world pattern for PSM
+// discovery, as dynamic PSMs are assigned at runtime on real devices.
 
 /// The PSM (Protocol/Service Multiplexer) of the L2CAP channel published by
 /// the mock nRF Blinky over L2CAP. Dynamic PSMs are in range 0x0080–0x00FF.
 let l2capBlinkyPSM: CBML2CAPPSM = 0x0080
 
+extension CBMUUID {
+    /// A proprietary service marking devices supporting the Blinky protocol
+    /// over an L2CAP channel.
+    static let l2capBlinkyService = CBMUUID(string: "00002523-1212-EFDE-1523-785FEABCD123")
+    /// A characteristic returning the PSM of the L2CAP channel (UInt16, LE).
+    static let l2capPSMCharacteristic = CBMUUID(string: "00002524-1212-EFDE-1523-785FEABCD123")
+}
+
+extension CBMCharacteristicMock {
+
+    static let l2capPSMCharacteristic = CBMCharacteristicMock(
+        type: .l2capPSMCharacteristic,
+        properties: [.read]
+    )
+}
+
 extension CBMServiceMock {
 
     // A dedicated service instance for the L2CAP Blinky. A separate instance
-    // (not the shared `.blinkyService`) is required, as the library identifies
-    // services by instance. The device communicates over L2CAP, so it only
-    // exposes a minimal Device Information service for GATT.
+    // (not a shared one) is required, as the library identifies services by
+    // instance. All Blinky communication happens over L2CAP; GATT only
+    // exposes the PSM of the channel.
     static let l2capBlinkyService = CBMServiceMock(
-        type: CBMUUID(string: "180A"), primary: true
+        type: .l2capBlinkyService, primary: true,
+        characteristics: .l2capPSMCharacteristic
     )
 }
 
@@ -229,6 +251,16 @@ class L2CAPBlinkyCBMPeripheralSpecDelegate: CBMPeripheralSpecDelegate {
     }
 
     func peripheral(_ peripheral: CBMPeripheralSpec,
+                    didReceiveReadRequestFor characteristic: CBMCharacteristicMock)
+            -> Result<Data, Error> {
+        if characteristic.uuid == .l2capPSMCharacteristic {
+            // The PSM of the L2CAP channel, as UInt16, little endian.
+            return .success(withUnsafeBytes(of: l2capBlinkyPSM.littleEndian) { Data($0) })
+        }
+        return .failure(CBMATTError(.readNotPermitted))
+    }
+
+    func peripheral(_ peripheral: CBMPeripheralSpec,
                     didReceiveL2CAPChannelOpenRequest psm: CBML2CAPPSM)
             -> Result<Void, Error> {
         if let error = channelOpenError {
@@ -266,7 +298,7 @@ let l2capBlinky = CBMPeripheralSpec
     .advertising(
         advertisementData: [
             CBMAdvertisementDataLocalNameKey    : "nRF Blinky L2CAP",
-            CBMAdvertisementDataServiceUUIDsKey : [CBMUUID(string: "180A")],
+            CBMAdvertisementDataServiceUUIDsKey : [CBMUUID.l2capBlinkyService],
             CBMAdvertisementDataIsConnectable   : true as NSNumber
         ],
         withInterval: 0.250,

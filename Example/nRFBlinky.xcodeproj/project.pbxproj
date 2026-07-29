@@ -17,6 +17,7 @@
 		52A128B726CD9AF800DE5F37 /* MultipleInstancesTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52A128B626CD9AF800DE5F37 /* MultipleInstancesTest.swift */; };
 		52A648F1240E83F000817F2F /* NormalBehaviorTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52A648F0240E83F000817F2F /* NormalBehaviorTest.swift */; };
 		C0FFEE01D2CA9000000001A1 /* L2CAPChannelTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE01D2CA9000000001A2 /* L2CAPChannelTest.swift */; };
+		C0FFEE03D2CA9000000003C1 /* L2CAPScreenTest.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE03D2CA9000000003C2 /* L2CAPScreenTest.swift */; };
 		52A648F9240E95F700817F2F /* MockPeripherals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B537D723FC129400372948 /* MockPeripherals.swift */; };
 		52A648FB24125D1D00817F2F /* CoreBluetoothTypeAliases.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52A648FA24125D1D00817F2F /* CoreBluetoothTypeAliases.swift */; };
 		52B537A423FBE84900372948 /* String+Localization.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B5377023FBE84900372948 /* String+Localization.swift */; };
@@ -26,6 +27,7 @@
 		52B537AA23FBE84900372948 /* ScannerTableViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B5377923FBE84900372948 /* ScannerTableViewController.swift */; };
 		52B537AB23FBE84900372948 /* RootViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B5377A23FBE84900372948 /* RootViewController.swift */; };
 		52B537AC23FBE84900372948 /* BlinkyViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52B5377C23FBE84900372948 /* BlinkyViewController.swift */; };
+		C0FFEE02D2CA9000000002B1 /* L2CAPBlinkyViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0FFEE02D2CA9000000002B2 /* L2CAPBlinkyViewController.swift */; };
 		52B537AD23FBE84900372948 /* Main.strings in Resources */ = {isa = PBXBuildFile; fileRef = 52B5377E23FBE84900372948 /* Main.strings */; };
 		52B537AE23FBE84900372948 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 52B5378023FBE84900372948 /* Localizable.strings */; };
 		52B537AF23FBE84900372948 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 52B5379223FBE84900372948 /* LaunchScreen.storyboard */; };
@@ -77,6 +79,7 @@
 		52A648EE240E83F000817F2F /* nRFBlinky_Tests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = nRFBlinky_Tests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		52A648F0240E83F000817F2F /* NormalBehaviorTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NormalBehaviorTest.swift; sourceTree = "<group>"; };
 		C0FFEE01D2CA9000000001A2 /* L2CAPChannelTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L2CAPChannelTest.swift; sourceTree = "<group>"; };
+		C0FFEE03D2CA9000000003C2 /* L2CAPScreenTest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L2CAPScreenTest.swift; sourceTree = "<group>"; };
 		52A648F2240E83F000817F2F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		52A648FA24125D1D00817F2F /* CoreBluetoothTypeAliases.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoreBluetoothTypeAliases.swift; sourceTree = "<group>"; };
 		52B5377023FBE84900372948 /* String+Localization.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = "String+Localization.swift"; sourceTree = "<group>"; };
@@ -86,6 +89,7 @@
 		52B5377923FBE84900372948 /* ScannerTableViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ScannerTableViewController.swift; sourceTree = "<group>"; };
 		52B5377A23FBE84900372948 /* RootViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = RootViewController.swift; sourceTree = "<group>"; };
 		52B5377C23FBE84900372948 /* BlinkyViewController.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BlinkyViewController.swift; sourceTree = "<group>"; };
+		C0FFEE02D2CA9000000002B2 /* L2CAPBlinkyViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = L2CAPBlinkyViewController.swift; sourceTree = "<group>"; };
 		52B5377F23FBE84900372948 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Main.strings; sourceTree = "<group>"; };
 		52B5378123FBE84900372948 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
 		52B5378223FBE84900372948 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/Main.strings"; sourceTree = "<group>"; };
@@ -187,6 +191,7 @@
 			children = (
 				52A648F0240E83F000817F2F /* NormalBehaviorTest.swift */,
 				C0FFEE01D2CA9000000001A2 /* L2CAPChannelTest.swift */,
+				C0FFEE03D2CA9000000003C2 /* L2CAPScreenTest.swift */,
 				F0A6C9F129A9100200FA75EB /* AdvertisingTest.swift */,
 				2DBB22CFA82E35CBA3BB326F /* ResetTest.swift */,
 				52E905CD24DD35A100BB5740 /* FailedConnectionTest.swift */,
@@ -232,6 +237,7 @@
 				52B5377A23FBE84900372948 /* RootViewController.swift */,
 				52B5377723FBE84900372948 /* ScannerView */,
 				52B5377B23FBE84900372948 /* BlinkyView */,
+				C0FFEE02D2CA9000000002B3 /* L2CAPBlinkyView */,
 			);
 			path = ViewControllers;
 			sourceTree = "<group>";
@@ -243,6 +249,14 @@
 				52B5377923FBE84900372948 /* ScannerTableViewController.swift */,
 			);
 			path = ScannerView;
+			sourceTree = "<group>";
+		};
+		C0FFEE02D2CA9000000002B3 /* L2CAPBlinkyView */ = {
+			isa = PBXGroup;
+			children = (
+				C0FFEE02D2CA9000000002B2 /* L2CAPBlinkyViewController.swift */,
+			);
+			path = L2CAPBlinkyView;
 			sourceTree = "<group>";
 		};
 		52B5377B23FBE84900372948 /* BlinkyView */ = {
@@ -623,6 +637,7 @@
 			files = (
 				52A648F1240E83F000817F2F /* NormalBehaviorTest.swift in Sources */,
 				C0FFEE01D2CA9000000001A1 /* L2CAPChannelTest.swift in Sources */,
+				C0FFEE03D2CA9000000003C1 /* L2CAPScreenTest.swift in Sources */,
 				52991CE726C26CE90029CD9E /* RetrievingDevicesTest.swift in Sources */,
 				2DBB258568F7E07E0DFA3B4E /* EventHelper.swift in Sources */,
 				52E905CE24DD35A100BB5740 /* FailedConnectionTest.swift in Sources */,
@@ -642,6 +657,7 @@
 				52A648F9240E95F700817F2F /* MockPeripherals.swift in Sources */,
 				52B537A423FBE84900372948 /* String+Localization.swift in Sources */,
 				52B537AC23FBE84900372948 /* BlinkyViewController.swift in Sources */,
+				C0FFEE02D2CA9000000002B1 /* L2CAPBlinkyViewController.swift in Sources */,
 				52B537A723FBE84900372948 /* BlinkyPeripheral.swift in Sources */,
 				52A648FB24125D1D00817F2F /* CoreBluetoothTypeAliases.swift in Sources */,
 				52B537AB23FBE84900372948 /* RootViewController.swift in Sources */,

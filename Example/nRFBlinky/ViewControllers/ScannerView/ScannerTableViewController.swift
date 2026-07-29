@@ -215,7 +215,14 @@ private extension ScannerTableViewController {
     }
 
     func connectBlinky(_ blinky: BlinkyPeripheral) {
-        performSegue(withIdentifier: "PushBlinkyView", sender: blinky)
+        if blinky.supportsL2CAP {
+            // Devices implementing the Blinky protocol over an L2CAP channel
+            // are handled by a dedicated view controller.
+            let controller = L2CAPBlinkyViewController(blinky: blinky)
+            navigationController?.pushViewController(controller, animated: true)
+        } else {
+            performSegue(withIdentifier: "PushBlinkyView", sender: blinky)
+        }
     }
 
 }

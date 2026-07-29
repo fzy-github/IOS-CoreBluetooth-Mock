@@ -71,7 +71,10 @@ class BlinkyManager {
                     // See: AppDelegate > simulateStateRestoration
                     //
                     // withServices: nil,
-                    withServices: [BlinkyPeripheral.nordicBlinkyServiceUUID],
+                    withServices: [
+                        BlinkyPeripheral.nordicBlinkyServiceUUID,
+                        BlinkyPeripheral.l2capBlinkyServiceUUID,
+                    ],
                     options: [
                         CBCentralManagerScanOptionAllowDuplicatesKey : true,
                     ]

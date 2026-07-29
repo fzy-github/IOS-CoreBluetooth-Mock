@@ -33,10 +33,18 @@ import UIKit
 class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
     
     // MARK: - Blinky services and characteristics Identifiers
-    
+
     public static let nordicBlinkyServiceUUID  = CBUUID(string: "00001523-1212-EFDE-1523-785FEABCD123")
     public static let buttonCharacteristicUUID = CBUUID(string: "00001524-1212-EFDE-1523-785FEABCD123")
     public static let ledCharacteristicUUID    = CBUUID(string: "00001525-1212-EFDE-1523-785FEABCD123")
+
+    // A proprietary variant of the Blinky protocol running over an L2CAP
+    // Connection Oriented Channel. The service contains a single read-only
+    // characteristic returning the PSM of the channel (UInt16, little endian).
+    // LED commands and button notifications are single bytes sent over the
+    // channel streams: 0x01 = LED on / button pressed, 0x00 = off / released.
+    public static let l2capBlinkyServiceUUID   = CBUUID(string: "00002523-1212-EFDE-1523-785FEABCD123")
+    public static let l2capPSMCharacteristicUUID = CBUUID(string: "00002524-1212-EFDE-1523-785FEABCD123")
     
     // MARK: - Properties
 
@@ -45,6 +53,9 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
     public private(set) var advertisedName    : String
     public private(set) var isConnectable     : Bool
     public private(set) var RSSI              : NSNumber
+    /// Whether the device implements the Blinky protocol over an L2CAP
+    /// channel, based on the advertised services.
+    public private(set) var supportsL2CAP     : Bool
     
     // MARK: - Computed variables
     
@@ -54,9 +65,17 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
     }
 
     // MARK: - Characteristic properties
-    
+
     private var buttonCharacteristic: CBCharacteristic?
     private var ledCharacteristic   : CBCharacteristic?
+
+    // MARK: - L2CAP properties
+
+    private var psmCharacteristic   : CBCharacteristic?
+    /// The open L2CAP channel, when the device communicates over L2CAP.
+    public private(set) var l2capChannel: CBL2CAPChannel?
+    /// The PSM of the L2CAP channel, read from the PSM characteristic.
+    public private(set) var l2capPSM: CBL2CAPPSM?
     
     // MARK: - Public API
 
@@ -81,6 +100,8 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
         self.RSSI = currentRSSI
         self.advertisedName = data[CBAdvertisementDataLocalNameKey] as? String ?? "Unknown Device".localized
         self.isConnectable  = data[CBAdvertisementDataIsConnectable] as? Bool ?? false
+        let advertisedServices = data[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID]
+        self.supportsL2CAP = advertisedServices?.contains(BlinkyPeripheral.l2capBlinkyServiceUUID) ?? false
         super.init()
         peripheral.delegate = self
 
@@ -88,6 +109,9 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
             if let self = self, state != .poweredOn {
                 self.post(.blinkyDidDisconnect(self, error: nil))
             }
+        }
+        _ = onDisconnected { [weak self] _ in
+            self?.closeL2CAPChannel()
         }
         _ = onConnected { [weak self] in
             // The peripheral has connected for the first time,
@@ -104,7 +128,13 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
             // them again.
             //
             // Tested on iOS 18.3.2.
-            self?.discoverBlinkyServices()
+            if let self = self {
+                if self.supportsL2CAP {
+                    self.discoverL2CAPBlinkyService()
+                } else {
+                    self.discoverBlinkyServices()
+                }
+            }
         }
     }
     
@@ -183,6 +213,14 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
         basePeripheral.delegate = self
         basePeripheral.discoverServices([BlinkyPeripheral.nordicBlinkyServiceUUID])
     }
+
+    /// Starts service discovery for the L2CAP Blinky Service, which contains
+    /// the PSM of the L2CAP channel used for Blinky communication.
+    private func discoverL2CAPBlinkyService() {
+        print("Discovering L2CAP Blinky service...")
+        basePeripheral.delegate = self
+        basePeripheral.discoverServices([BlinkyPeripheral.l2capBlinkyServiceUUID])
+    }
     
     /// Starts characteristic discovery for LED and Button Characteristics.
     /// - Parameter service: The instance of a service in which characteristics will
@@ -219,8 +257,15 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
     /// If there is no LED characteristic, this method does nothing.
     /// If the characteristic does not have any of write properties
     /// this method also does nothing.
+    ///
+    /// If the device communicates over L2CAP, the value is written to the
+    /// channel's output stream instead.
     /// - Parameter value: Data to be written to the LED characteristic.
     private func writeLEDCharacteristic(withValue value: Data) {
+        if supportsL2CAP {
+            writeLEDValueOverL2CAP(value)
+            return
+        }
         if let ledCharacteristic = ledCharacteristic {
             if ledCharacteristic.properties.contains(.write) {
                 print("Writing LED value (with response)...")
@@ -237,6 +282,41 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
         }
     }
     
+    /// Writes the LED value to the output stream of the L2CAP channel.
+    /// - Parameter value: Data to be sent over the channel.
+    private func writeLEDValueOverL2CAP(_ value: Data) {
+        guard let channel = l2capChannel, !value.isEmpty else {
+            return
+        }
+        print("Writing LED value over L2CAP...")
+        let bytesWritten = value.withUnsafeBytes { (pointer: UnsafeRawBufferPointer) -> Int in
+            guard let bytes = pointer.bindMemory(to: UInt8.self).baseAddress else {
+                return 0
+            }
+            return channel.outputStream.write(bytes, maxLength: value.count)
+        }
+        if bytesWritten == value.count {
+            // Streams provide no write acknowledgement; report the new state
+            // just like a write without response does.
+            didWriteValueToLED(value)
+        }
+    }
+
+    /// Closes the streams of the open L2CAP channel, if any.
+    private func closeL2CAPChannel() {
+        guard let channel = l2capChannel else {
+            return
+        }
+        print("Closing L2CAP channel...")
+        channel.inputStream.close()
+        channel.inputStream.remove(from: .main, forMode: .default)
+        channel.outputStream.close()
+        channel.outputStream.remove(from: .main, forMode: .default)
+        l2capChannel = nil
+        l2capPSM = nil
+        psmCharacteristic = nil
+    }
+
     /// A callback called when the LED value has been written.
     /// - Parameter value: The data written.
     private func didWriteValueToLED(_ value: Data) {
@@ -302,7 +382,40 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
             if let value = characteristic.value {
                 didWriteValueToLED(value)
             }
+        } else if characteristic == psmCharacteristic {
+            if let value = characteristic.value, value.count >= 2 {
+                let psm = CBL2CAPPSM(value[0]) | (CBL2CAPPSM(value[1]) << 8)
+                print("PSM read: \(psm), opening L2CAP channel...")
+                l2capPSM = psm
+                basePeripheral.openL2CAPChannel(psm)
+            }
         }
+    }
+
+    func peripheral(_ peripheral: CBPeripheral,
+                    didOpen channel: CBL2CAPChannel?, error: Error?) {
+        guard error == nil, let channel = channel else {
+            print("Opening L2CAP channel failed: \(error?.localizedDescription ?? "No error")")
+            post(.blinkyDidFailToConnect(self, error: error))
+            disconnect()
+            return
+        }
+        print("L2CAP channel open, PSM: \(channel.psm)")
+        l2capChannel = channel
+        // As with a physical device, the streams must be opened and, for
+        // delegate events, scheduled on a RunLoop.
+        channel.inputStream.delegate = self
+        channel.inputStream.schedule(in: .main, forMode: .default)
+        channel.inputStream.open()
+        channel.outputStream.schedule(in: .main, forMode: .default)
+        channel.outputStream.open()
+        // The device is ready: the LED can be controlled and the button state
+        // will be reported over the channel (the current state is sent by the
+        // device immediately after the channel opens).
+        post(.blinky(self,
+                didBecameReadyWithLedSupported: true,
+                buttonSupported: true)
+        )
     }
 
     func peripheral(_ peripheral: CBPeripheral,
@@ -342,6 +455,15 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
         }
         if let services = peripheral.services {
             for service in services {
+                if service.uuid == BlinkyPeripheral.l2capBlinkyServiceUUID {
+                    print("L2CAP Blinky service found")
+                    // Discover the characteristic containing the PSM of the
+                    // L2CAP channel.
+                    basePeripheral.discoverCharacteristics(
+                        [BlinkyPeripheral.l2capPSMCharacteristicUUID],
+                        for: service)
+                    return
+                }
                 if service.uuid == BlinkyPeripheral.nordicBlinkyServiceUUID {
                     print("LED Button service found")
                     // Assert few assumptions. Note, that we're not checking
@@ -376,6 +498,23 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
             print("Discovering characteristics failed: \(error!.localizedDescription)")
             post(.blinkyDidFailToConnect(self, error: error))
             disconnect()
+            return
+        }
+        if service.uuid == BlinkyPeripheral.l2capBlinkyServiceUUID {
+            if let characteristic = service.characteristics?
+                .first(where: { $0.uuid == BlinkyPeripheral.l2capPSMCharacteristicUUID }) {
+                print("PSM characteristic found")
+                psmCharacteristic = characteristic
+                // Read the PSM of the L2CAP channel. The channel will be
+                // opened when the value is received.
+                basePeripheral.readValue(for: characteristic)
+            } else {
+                print("Device not supported: PSM characteristic not found.")
+                post(.blinky(self,
+                        didBecameReadyWithLedSupported: false,
+                        buttonSupported: false)
+                )
+            }
             return
         }
         if let characteristics = service.characteristics {
@@ -418,6 +557,36 @@ class BlinkyPeripheral: NSObject, CBPeripheralDelegate {
         // LED value has been written, let's read it to confirm.
         if characteristic.properties.contains(.read) {
             readLEDValue()
+        }
+    }
+}
+
+// MARK: - StreamDelegate
+
+extension BlinkyPeripheral: StreamDelegate {
+
+    /// Handles events of the L2CAP channel streams.
+    ///
+    /// Every byte received from the device is a button state notification:
+    /// 0x01 means the button was pressed, 0x00 that it was released.
+    /// An end-of-stream event means the device has closed the channel.
+    func stream(_ aStream: Stream, handle eventCode: Stream.Event) {
+        switch eventCode {
+        case .hasBytesAvailable:
+            guard let inputStream = aStream as? InputStream else { return }
+            var buffer = [UInt8](repeating: 0, count: 64)
+            while inputStream.hasBytesAvailable {
+                let bytesRead = inputStream.read(&buffer, maxLength: buffer.count)
+                guard bytesRead > 0 else { break }
+                for i in 0..<bytesRead {
+                    didReceiveButtonNotification(withValue: Data([buffer[i]]))
+                }
+            }
+        case .endEncountered, .errorOccurred:
+            // The device has closed the channel.
+            closeL2CAPChannel()
+        default:
+            break
         }
     }
 }

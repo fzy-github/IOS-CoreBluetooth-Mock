@@ -79,10 +79,12 @@ class UITests: XCTestCase {
         // nRF Blinky should start advertising quickly.
         let scanner = app.tables["scanResults"]
         XCTAssertEqual(scanner.cells.count, 0)
-        
-        // Wait for device to appear and tap it.
+
+        // Wait for devices to appear and tap the GATT Blinky.
+        // Both the GATT and the L2CAP Blinky variants are advertising.
         XCTAssert(scanner.cells["nRF Blinky"].waitForExistence(timeout: 2.0))
-        XCTAssertEqual(scanner.cells.count, 1)
+        XCTAssert(scanner.cells["nRF Blinky L2CAP"].waitForExistence(timeout: 2.0))
+        XCTAssertEqual(scanner.cells.count, 2)
         scanner.cells["nRF Blinky"].tap()
         
         // Wait for the device to connect.
@@ -104,10 +106,54 @@ class UITests: XCTestCase {
         // Navigating back and disconnecting.
         app.buttons["Scanner"].tap()
         XCTAssertEqual(scanner.cells.count, 0)
-        
-        // nRF Blinky should start advertising quickly.
+
+        // Both devices should start advertising again quickly.
         XCTAssert(scanner.cells["nRF Blinky"].waitForExistence(timeout: 2.0))
-        XCTAssertEqual(scanner.cells.count, 1)
+        XCTAssert(scanner.cells["nRF Blinky L2CAP"].waitForExistence(timeout: 2.0))
+        XCTAssertEqual(scanner.cells.count, 2)
+    }
+
+    // This test requires the device to be in English language.
+    func testL2CAPBlinky() {
+        // UI tests must launch the application that they test.
+        let app = XCUIApplication()
+        app.launchArguments = ["mocking-enabled"]
+        app.launch()
+
+        // On launch the app restores the connection to the GATT Blinky and
+        // shows its control view. Navigate back to the scanner.
+        XCTAssert(app.tables["control"].waitForExistence(timeout: 2.0))
+        app.buttons["Scanner"].tap()
+
+        // Wait for the L2CAP variant of the Blinky and open its screen.
+        // It offers the same functionality as the GATT Blinky, but
+        // communicates over an L2CAP Connection Oriented Channel.
+        let scanner = app.tables["scanResults"]
+        XCTAssert(scanner.cells["nRF Blinky L2CAP"].waitForExistence(timeout: 2.0))
+        scanner.cells["nRF Blinky L2CAP"].tap()
+
+        let l2capControl = app.tables["l2capControl"]
+        let l2capLedSwitch = l2capControl.switches["l2capLedSwitch"]
+        let l2capButtonState = l2capControl.staticTexts["l2capButtonState"]
+
+        // Wait for the device to connect and open the L2CAP channel.
+        // On channel open the device sends the current button state.
+        XCTAssert(l2capControl.waitForExistence(timeout: 2.0))
+        sleep(1)
+        XCTAssertEqual(l2capButtonState.label, "RELEASED")
+        XCTAssert(l2capLedSwitch.isOn == false)
+
+        // Tap the LED switch to turn the LED on over the L2CAP channel.
+        l2capLedSwitch.tap()
+        XCTAssert(l2capLedSwitch.isOn == true)
+
+        // Tap the LED switch again to disable it.
+        l2capLedSwitch.tap()
+        XCTAssert(l2capLedSwitch.isOn == false)
+
+        // Navigate back; the channel is closed on disconnection.
+        app.buttons["Scanner"].tap()
+        XCTAssert(scanner.cells["nRF Blinky L2CAP"].waitForExistence(timeout: 2.0))
     }
 
     func testLaunchPerformance() {
